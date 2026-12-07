@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ユニループ（Uniloop）自宅採寸システム</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --navy: #1b365d;
+      --accent: #c05621;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #222222;
+      --muted: #666666;
+      --border: #dce2ea;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    header {
+      background: var(--navy);
+      color: #fff;
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    .tabs { display: flex; gap: 8px; }
+    .tab-btn {
+      border: 1px solid rgba(255,255,255,0.4);
+      background: transparent;
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      font-weight: bold;
+    }
+    main { max-width: 820px; margin: 20px auto; padding: 0 16px 40px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+    h2 { margin-top: 0; font-size: 1.1rem; color: var(--navy); border-left: 4px solid var(--accent); padding-left: 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    label { display: block; font-size: 0.88rem; font-weight: bold; margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.95rem;
+    }
+    .hint { font-size: 0.8rem; color: var(--muted); margin-top: 3px; }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+    .checkbox-row input { width: auto; }
+    .result-box {
+      background: #fff9f5;
+      border: 1px solid #f2c9b0;
+      border-radius: 8px;
+      padding: 16px;
+      margin-top: 12px;
+    }
+    .size-badges { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
+    .badge {
+      background: var(--navy);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-weight: bold;
+      font-size: 1rem;
+    }
+    .badge.sub { background: var(--accent); }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 12px 22px;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      width: 100%;
+    }
+    .btn-secondary {
+      background: var(--navy);
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.88rem;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { border: 1px solid var(--border); padding: 8px; text-align: left; }
+    th { background: #eef2f7; }
+    .table-wrap { overflow-x: auto; }
+    .hidden { display: none; }
+    .msg { padding: 12px; border-radius: 6px; margin-top: 12px; font-weight: bold; }
+    .msg.ok { background: #e6f4ea; color: #137333; }
+    .msg.err { background: #fce8e6; color: #c5221f; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ユニループ（Uniloop）制服サブスク 自宅採寸システム</h1>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('form')">保護者・自宅採寸</button>
+      <button class="tab-btn" onclick="switchTab('admin')">運営管理画面</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- 保護者向け採寸フォーム -->
+    <section id="tab-form">
+      <div class="card">
+        <h2>1. 生徒・保護者情報</h2>
+        <div class="grid-2">
+          <div>
+            <label>生徒氏名 *</label>
+            <input type="text" id="student_name" placeholder="例：熊本 太郎" required />
+          </div>
+          <div>
+            <label>保護者氏名 *</label>
+            <input type="text" id="guardian_name" placeholder="例：熊本 花子" required />
+          </div>
+          <div>
+            <label>連絡先（LINE名 または 電話番号）*</label>
+            <input type="text" id="phone_or_line" placeholder="例：090-xxxx-xxxx / LINE表示名" required />
+          </div>
+          <div>
+            <label>中学校・対象時期 *</label>
+            <input type="text" id="school_name" placeholder="例：熊本市立〇〇中 / 令和10年4月入学" required />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. 自宅採寸（ヌード寸・目安）</h2>
+        <div class="hint">
+          【測り方のコツ】壁にかかと・お尻・背中をつけて真っ直ぐ立ち、薄着の状態で測ってください。普段着ているシャツやジャージのタグ写真がある場合は下から送信できます。
+        </div>
+        <div class="grid-2" style="margin-top:12px;">
+          <div>
+            <label>身長（cm）*</label>
+            <input type="number" step="0.1" id="height_cm" placeholder="例：162.0" oninput="updateRecommendation()" required />
+          </div>
+          <div>
+            <label>胸囲（cm・任意）</label>
+            <input type="number" step="0.1" id="chest_cm" placeholder="未入力時は身長から自動推定" oninput="updateRecommendation()" />
+          </div>
+          <div>
+            <label>ウエスト（cm・任意）</label>
+            <input type="number" step="0.1" id="waist_cm" placeholder="未入力時は自動推定" oninput="updateRecommendation()" />
+          </div>
+          <div>
+            <label>股下（cm・任意）</label>
+            <input type="number" step="0.1" id="inseam_cm" placeholder="かかと〜股付け根（未入力可）" oninput="updateRecommendation()" />
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-top:12px;">
+          <div>
+            <label>体型タイプ希望（トンボ規格）</label>
+            <select id="body_type_pref" onchange="updateRecommendation()">
+              <option value="auto">自動判定（胸囲・身長バランスで提案）</option>
+              <option value="A">A体（標準体型）</option>
+              <option value="B">B体（胸囲・胴回りにゆとり）</option>
+            </select>
+          </div>
+          <div>
+            <label>利用プラン区分</label>
+            <select id="plan_type">
+              <option value="月額レンタル（令和10年度〜）">月額レンタル（令和10年度〜）</option>
+              <option value="令和9年度モニター・リユース先行">令和9年度モニター・リユース先行</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="checkbox-row">
+          <input type="checkbox" id="growth_buffer" checked onchange="updateRecommendation()" />
+          <label for="growth_buffer" style="margin:0; font-weight:normal;">
+            成長期ゆとり（袖・裾出し／ウエスト可動域）を優先して提案する
+          </label>
+        </div>
+
+        <div class="result-box">
+          <strong>【自動サイズ判定結果（参考提案）】</strong>
+          <div class="size-badges">
+            <span class="badge" id="rec-jacket">上着：165A</span>
+            <span class="badge sub" id="rec-waist">ウエスト：W68</span>
+            <span class="badge sub" id="rec-inseam">股下：71cm</span>
+          </div>
+          <div class="hint" id="rec-note">入力値に応じて推奨サイズを自動計算します。最終フィッティング・調整は店舗/スタッフが確認します。</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>3. 体型写真・サイズタグ写真（任意）と備考</h2>
+        <label>正面・側面写真 または 普段着のタグ写真</label>
+        <input type="file" id="photo_file" accept="image/*" />
+        <div class="hint">※サイズ確認の補助として活用します。</div>
+        <div style="margin-top:12px;">
+          <label>サイズ交換希望・気になる点など</label>
+          <textarea id="notes" rows="3" placeholder="例：肩幅が広め、スラックスはアジャスターで調整したい、など"></textarea>
+        </div>
+        <div style="margin-top:16px;">
+          <button class="btn-primary" id="submit-btn" onclick="submitSizing()">採寸データを送信する</button>
+        </div>
+        <div id="submit-msg"></div>
+      </div>
+    </section>
+
+    <!-- 運営管理画面 -->
+    <section id="tab-admin" class="hidden">
+      <div class="card">
+        <h2>Supabase 接続設定（初回のみブラウザ保存）</h2>
+        <div class="grid-2">
+          <div>
+            <label>Supabase Project URL</label>
+            <input type="text" id="sb_url" placeholder="https://xxxx.supabase.co" />
+          </div>
+          <div>
+            <label>Supabase anon public Key</label>
+            <input type="password" id="sb_key" placeholder="eyJ..." />
+          </div>
+        </div>
+        <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn-secondary" onclick="saveConfigAndLoad()">接続設定を保存して一覧読込</button>
+          <button class="btn-secondary" onclick="exportCsv()">CSVダウンロード</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>受付済み採寸データ一覧</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>受付日時</th>
+                <th>生徒名 / 所属</th>
+                <th>身長/胸囲/W/股下</th>
+                <th>推奨サイズ</th>
+                <th>写真</th>
+                <th>ステータス</th>
+              </tr>
+            </thead>
+            <tbody id="submissions-tbody">
+              <tr><td colspan="6">接続設定を保存するとデータを読み込みます。</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // 必要に応じて下記にデフォルト値を直接入れても使えます（公開リポジトリの場合は空欄推奨）
+    const DEFAULT_SUPABASE_URL = "";
+    const DEFAULT_SUPABASE_ANON_KEY = "";
+
+    let cachedRows = [];
+
+    function getConfig() {
+      const url = localStorage.getItem("uniloop_sb_url") || DEFAULT_SUPABASE_URL;
+      const key = localStorage.getItem("uniloop_sb_key") || DEFAULT_SUPABASE_ANON_KEY;
+      return { url, key };
+    }
+
+    function getClient() {
+      const { url, key } = getConfig();
+      if (!url || !key || !window.supabase) return null;
+      return window.supabase.createClient(url, key);
+    }
+
+    function switchTab(tab) {
+      document.getElementById("tab-form").classList.toggle("hidden", tab !== "form");
+      document.getElementById("tab-admin").classList.toggle("hidden", tab !== "admin");
+      const btns = document.querySelectorAll(".tab-btn");
+      btns[0].classList.toggle("active", tab === "form");
+      btns[1].classList.toggle("active", tab === "admin");
+
+      if (tab === "admin") {
+        const { url, key } = getConfig();
+        document.getElementById("sb_url").value = url;
+        document.getElementById("sb_key").value = key;
+        loadSubmissions();
+      }
+    }
+
+    function saveConfigAndLoad() {
+      const url = document.getElementById("sb_url").value.trim();
+      const key = document.getElementById("sb_key").value.trim();
+      localStorage.setItem("uniloop_sb_url", url);
+      localStorage.setItem("uniloop_sb_key", key);
+      loadSubmissions();
+    }
+
+    // トンボ学生服サイズ規格（A体・B体・スラックス）ベースの自動判定ロジック
+    function recommendUniformSize({ height, chest, waist, inseam, bodyTypePref, growthBuffer }) {
+      const h = Number(height) || 160;
+      const baseNum = Math.min(190, Math.max(145, Math.round(h / 5) * 5));
+
+      const standardChestMap = {
+        145: 71, 150: 74, 155: 77, 160: 80, 165: 83,
+        170: 86, 175: 89, 180: 92, 185: 95, 190: 98
+      };
+      const refChest = standardChestMap[baseNum] ?? Math.round(h - 77);
+
+      let bodyType = "A";
+      if (bodyTypePref === "A" || bodyTypePref === "B") {
+        bodyType = bodyTypePref;
+      } else if (chest && Number(chest) >= refChest + 6) {
+        bodyType = "B";
+      }
+
+      const jacketNum = growthBuffer && (h % 5 >= 2.5)
+        ? Math.min(190, baseNum + 5)
+        : baseNum;
+
+      const baseWaist = waist && Number(waist) > 0
+        ? Number(waist)
+        : Math.round(h * 0.42);
+      const rawWaist = baseWaist + (growthBuffer ? 3 : 1);
+      const waistSize = Math.max(61, Math.min(100, Math.round(rawWaist / 2) * 2));
+
+      const baseInseam = inseam && Number(inseam) > 0
+        ? Number(inseam)
+        : Math.round(h * 0.44);
+      const recInseam = Math.max(58, Math.round(baseInseam + (growthBuffer ? 3 : 0)));
+
+      return {
+        jacket: `${jacketNum}${bodyType}`,
+        waist: `W${waistSize}`,
+        inseam: `${recInseam}cm`,
+        note: bodyType === "B"
+          ? "ゆとりのあるB体規格を中心に算出しました（成長・裾出し余裕を考慮）。"
+          : "標準体型のA体規格を中心に算出しました（成長・裾出し余裕を考慮）。"
+      };
+    }
+
+    function updateRecommendation() {
+      const res = recommendUniformSize({
+        height: document.getElementById("height_cm").value,
+        chest: document.getElementById("chest_cm").value,
+        waist: document.getElementById("waist_cm").value,
+        inseam: document.getElementById("inseam_cm").value,
+        bodyTypePref: document.getElementById("body_type_pref").value,
+        growthBuffer: document.getElementById("growth_buffer").checked
+      });
+      document.getElementById("rec-jacket").textContent = `上着：${res.jacket}`;
+      document.getElementById("rec-waist").textContent = `ウエスト：${res.waist}`;
+      document.getElementById("rec-inseam").textContent = `股下：${res.inseam}`;
+      document.getElementById("rec-note").textContent = res.note;
+      return res;
+    }
+
+    async function submitSizing() {
+      const msgEl = document.getElementById("submit-msg");
+      const btn = document.getElementById("submit-btn");
+      msgEl.innerHTML = "";
+
+      const student_name = document.getElementById("student_name").value.trim();
+      const guardian_name = document.getElementById("guardian_name").value.trim();
+      const phone_or_line = document.getElementById("phone_or_line").value.trim();
+      const school_name = document.getElementById("school_name").value.trim();
+      const height_cm = Number(document.getElementById("height_cm").value);
+
+      if (!student_name || !guardian_name || !phone_or_line || !school_name || !height_cm) {
+        msgEl.innerHTML = `<div class="msg err">必須項目（氏名・連絡先・学校・身長）を入力してください。</div>`;
+        return;
+      }
+
+      const client = getClient();
+      if (!client) {
+        msgEl.innerHTML = `<div class="msg err">Supabase接続設定が未完了です。「運営管理画面」タブからURLとanonキーを設定してください。</div>`;
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "送信中...";
+
+      try {
+        let photo_url = null;
+        const fileInput = document.getElementById("photo_file");
+        if (fileInput.files && fileInput.files[0]) {
+          const file = fileInput.files[0];
+          const ext = file.name.split(".").pop() || "jpg";
+          const filePath = `${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
+          const { error: upErr } = await client.storage
+            .from("sizing-photos")
+            .upload(filePath, file);
+          if (upErr) throw upErr;
+
+          const { data: pubData } = client.storage
+            .from("sizing-photos")
+            .getPublicUrl(filePath);
+          photo_url = pubData?.publicUrl || null;
+        }
+
+        const rec = updateRecommendation();
+        const payload = {
+          student_name,
+          guardian_name,
+          phone_or_line,
+          school_name,
+          plan_type: document.getElementById("plan_type").value,
+          height_cm,
+          chest_cm: document.getElementById("chest_cm").value ? Number(document.getElementById("chest_cm").value) : null,
+          waist_cm: document.getElementById("waist_cm").value ? Number(document.getElementById("waist_cm").value) : null,
+          inseam_cm: document.getElementById("inseam_cm").value ? Number(document.getElementById("inseam_cm").value) : null,
+          body_type_pref: document.getElementById("body_type_pref").value,
+          growth_buffer: document.getElementById("growth_buffer").checked,
+          recommended_jacket: rec.jacket,
+          recommended_waist: rec.waist,
+          recommended_inseam: rec.inseam,
+          photo_url,
+          notes: document.getElementById("notes").value.trim() || null,
+          status: "新規受付"
+        };
+
+        const { error: insErr } = await client
+          .from("sizing_submissions")
+          .insert([payload]);
+        if (insErr) throw insErr;
+
+        msgEl.innerHTML = `<div class="msg ok">採寸データを送信しました！推奨サイズ：${rec.jacket} / ${rec.waist} / 股下${rec.inseam}</div>`;
+        document.getElementById("notes").value = "";
+        fileInput.value = "";
+      } catch (err) {
+        msgEl.innerHTML = `<div class="msg err">送信エラー：${err.message || err}</div>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "採寸データを送信する";
+      }
+    }
+
+    async function loadSubmissions() {
+      const tbody = document.getElementById("submissions-tbody");
+      const client = getClient();
+      if (!client) {
+        tbody.innerHTML = `<tr><td colspan="6">Supabase URL と anon キーを入力して保存してください。</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = `<tr><td colspan="6">読み込み中...</td></tr>`;
+      const { data, error } = await client
+        .from("sizing_submissions")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        tbody.innerHTML = `<tr><td colspan="6">読込エラー：${error.message}</td></tr>`;
+        return;
+      }
+
+      cachedRows = data || [];
+      if (cachedRows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6">まだ採寸データはありません。</td></tr>`;
+        return;
+      }
+
+      const statuses = ["新規受付", "サイズ確認中", "発送準備中", "発送済み", "サイズ交換対応中"];
+      tbody.innerHTML = cachedRows.map(row => {
+        const dt = new Date(row.created_at).toLocaleString("ja-JP");
+        const dims = `${row.height_cm}cm / ${row.chest_cm ?? "-"} / ${row.waist_cm ?? "-"} / ${row.inseam_cm ?? "-"}`;
+        const rec = `${row.recommended_jacket} / ${row.recommended_waist} / ${row.recommended_inseam}`;
+        const photoLink = row.photo_url ? `<a href="${row.photo_url}" target="_blank">表示</a>` : "-";
+        const options = statuses.map(st =>
+          `<option value="${st}" ${row.status === st ? "selected" : ""}>${st}</option>`
+        ).join("");
+
+        return `
+          <tr>
+            <td>${dt}</td>
+            <td><strong>${escapeHtml(row.student_name)}</strong><br><span class="hint">${escapeHtml(row.school_name)}</span></td>
+            <td>${dims}</td>
+            <td><strong>${rec}</strong></td>
+            <td>${photoLink}</td>
+            <td><select onchange="updateStatus('${row.id}', this.value)">${options}</select></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function updateStatus(id, status) {
+      const client = getClient();
+      if (!client) return;
+      const { error } = await client
+        .from("sizing_submissions")
+        .update({ status })
+        .eq("id", id);
+      if (error) alert("ステータス更新エラー: " + error.message);
+    }
+
+    function exportCsv() {
+      if (!cachedRows.length) {
+        alert("出力するデータがありません。");
+        return;
+      }
+      const cols = [
+        "id", "created_at", "student_name", "guardian_name", "phone_or_line",
+        "school_name", "plan_type", "height_cm", "chest_cm", "waist_cm",
+        "inseam_cm", "recommended_jacket", "recommended_waist", "recommended_inseam",
+        "photo_url", "status", "notes"
+      ];
+      const csvLines = [
+        cols.join(","),
+        ...cachedRows.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g, '""')}"`).join(","))
+      ];
+      const blob = new Blob(["\uFEFF" + csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `uniloop_sizing_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    updateRecommendation();
+  </script>
+</body>
+</html>
